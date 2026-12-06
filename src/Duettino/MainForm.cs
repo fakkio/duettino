@@ -33,7 +33,7 @@ sealed class MainForm : Form
     readonly Exception? audioUnavailable; // the Windows audio system can't be reached: no device, Record disabled
     readonly System.Windows.Forms.Timer deviceRefresh = new() { Interval = DeviceRefreshDelayMs };
     readonly Dictionary<Source, ComboBox> lists = Sources.ToDictionary(s => s, _ => DeviceList());
-    readonly Dictionary<Source, LevelMeter> meters = Sources.ToDictionary(s => s, _ => Meter());
+    readonly Dictionary<Source, LevelMeter> meters = Sources.ToDictionary(s => s, Meter);
     readonly System.Windows.Forms.Timer recordingTick = new() { Interval = LevelMeter.RefreshIntervalMs };
     readonly Label deviceNotice = NoticeLabel();
     readonly Label folderPath = new()
@@ -239,8 +239,8 @@ sealed class MainForm : Form
     static ComboBox DeviceList() =>
         new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = FieldWidth, Anchor = AnchorStyles.Left | AnchorStyles.Right };
 
-    static LevelMeter Meter() =>
-        new() { Width = FieldWidth, Height = 6, Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(3, 0, 3, 6) };
+    static LevelMeter Meter(Source source) =>
+        new(SourceColours.For(source)) { Width = FieldWidth, Height = 6, Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(3, 0, 3, 6) };
 
     /// <summary>The timer's text: hours, minutes and whole seconds, the hours going past 24 if need be.</summary>
     internal static string FormatElapsed(TimeSpan time) =>

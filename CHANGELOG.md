@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Start on the devices Windows is using right now instead of the ones chosen last time, so a headset just plugged in is the one recorded; a device picked in the lists holds until Duettino is closed, and only the destination folder is remembered between runs (#40).
+- Show the Input meter in orange and the Output meter in teal, the colours the README and the site give what you say and what you hear; when a side is about to clip, its bar turns dark red and a clip lamp lights up at the meter's right end, so the warning doesn't rely on colour alone (#41).
 
 ## [0.1.1] - 2026-10-27
 

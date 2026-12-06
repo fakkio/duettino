@@ -2,7 +2,8 @@ namespace Duettino;
 
 /// <summary>
 /// A Source's level meter: a bar on a 60 dB scale that jumps up to each new peak and falls back gradually, so speech
-/// reads as a steady movement rather than a flicker.
+/// reads as a steady movement rather than a flicker. At its right end, apart from the bar, a square clip lamp lights up
+/// when the Source is about to clip.
 /// </summary>
 sealed class LevelMeter : Control
 {
@@ -14,17 +15,30 @@ sealed class LevelMeter : Control
     /// <summary>How far the bar falls at each <see cref="ShowPeak"/> without a louder peak: empty from full scale in 2 s.</summary>
     const double FallDbPerShow = 60.0 / (2000 / RefreshIntervalMs);
 
-    /// <summary>A peak this close to full scale turns the bar red: the Source is about to clip.</summary>
+    /// <summary>A peak this close to full scale makes the meter hot: the Source is about to clip.</summary>
     const double HotDb = -1;
+
+    /// <summary>
+    /// The bar and the clip lamp when hot: a dark red, far darker than either Source's colour, so it reads apart from
+    /// the orange even without its hue. The lamp lighting up tells it apart by shape too.
+    /// </summary>
+    public static readonly Color HotColour = Color.DarkRed;
 
     double levelDb = -RangeDb;
 
-    public LevelMeter()
+    /// <param name="barColour">The bar's colour, its Source's (<see cref="SourceColours"/>).</param>
+    public LevelMeter(Color barColour)
     {
+        BarColour = barColour;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
         SetStyle(ControlStyles.Selectable, false);
         TabStop = false;
     }
+
+    public Color BarColour { get; }
+
+    /// <summary>Whether the bar is within 1 dB of full scale: the Source is about to clip.</summary>
+    public bool IsHot => levelDb >= HotDb;
 
     /// <summary>How much of the bar is filled, from 0 (-60 dBFS or below) to 1 (full scale).</summary>
     public double Fraction => (levelDb + RangeDb) / RangeDb;
@@ -48,12 +62,23 @@ sealed class LevelMeter : Control
 
     protected override void OnPaint(PaintEventArgs e)
     {
+        // The lamp is a square as tall as the meter, set apart from the track by a gap of the window's background.
         var bounds = ClientRectangle;
-        using var track = new SolidBrush(SystemColors.ControlLight);
-        e.Graphics.FillRectangle(track, bounds);
-        int filled = (int)Math.Round(bounds.Width * Fraction);
+        int lampWidth = Math.Min(bounds.Height, bounds.Width);
+        int gap = Math.Max(1, bounds.Height / 3);
+        var lamp = bounds with { X = bounds.Right - lampWidth, Width = lampWidth };
+        var track = bounds with { Width = Math.Max(0, lamp.X - gap - bounds.X) };
+
+        using var background = new SolidBrush(BackColor);
+        using var empty = new SolidBrush(SystemColors.ControlLight);
+        using var hot = new SolidBrush(HotColour);
+        e.Graphics.FillRectangle(background, bounds);
+        e.Graphics.FillRectangle(empty, track);
+        e.Graphics.FillRectangle(IsHot ? hot : empty, lamp);
+
+        int filled = (int)Math.Round(track.Width * Fraction);
         if (filled == 0) return;
-        using var bar = new SolidBrush(levelDb >= HotDb ? Color.Firebrick : Color.SeaGreen);
-        e.Graphics.FillRectangle(bar, bounds with { Width = filled });
+        using var bar = new SolidBrush(BarColour);
+        e.Graphics.FillRectangle(IsHot ? hot : bar, track with { Width = filled });
     }
 }
