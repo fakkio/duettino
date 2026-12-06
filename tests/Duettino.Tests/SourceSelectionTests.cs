@@ -11,7 +11,7 @@ public sealed class SourceSelectionTests
     static readonly AudioEndpoint Speakers = new("{speakers}", "Speakers");
 
     [Fact]
-    public void A_remembered_Input_that_is_connected_is_used()
+    public void An_Input_chosen_in_this_run_that_is_connected_is_used()
     {
         var devices = new FakeDeviceCatalogue().WithInputs(Laptop, Headset).WithDefaultInput(Laptop);
 
@@ -23,7 +23,7 @@ public sealed class SourceSelectionTests
     }
 
     [Fact]
-    public void A_remembered_Output_that_is_not_connected_falls_back_to_the_Windows_default()
+    public void An_Output_chosen_in_this_run_that_is_not_connected_falls_back_to_the_Windows_default()
     {
         var devices = new FakeDeviceCatalogue().WithOutputs(Speakers).WithDefaultOutput(Speakers);
 
@@ -35,7 +35,7 @@ public sealed class SourceSelectionTests
     }
 
     [Fact]
-    public void With_nothing_remembered_yet_the_Windows_default_is_preselected_without_a_Fallback()
+    public void With_nothing_chosen_yet_as_at_startup_the_Windows_default_is_preselected_without_a_Fallback()
     {
         var devices = new FakeDeviceCatalogue().WithInputs(Headset, Laptop).WithDefaultInput(Laptop);
 

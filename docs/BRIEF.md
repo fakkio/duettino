@@ -414,7 +414,8 @@ features went to `docs/IDEAS.md`; vocabulary went to `GLOSSARY.md`.
    Leveling is automatic, measured only where a Source is actually active, adapting over
    time (see ADR-0004), with the boost capped (e.g. +12 dB) so a silent Input's room
    noise isn't blown up. No sliders, no on/off switch in v1.
-2. **Devices at startup:** remember the last Input and Output by device ID (settings in
+2. **Devices at startup:** _(reversed by ADR-0009: each run starts on the Windows
+   defaults, and a choice lasts one run)_ remember the last Input and Output by device ID (settings in
    `%AppData%`); on first run, or if a remembered device is gone, fall back to the Windows
    default (multimedia) devices and show that the fallback happened. No "Default
    communications" entry: Windows 11 unified the Bluetooth stereo and Hands-Free endpoints.

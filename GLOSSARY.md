@@ -41,7 +41,7 @@ The chosen device of a Source disappearing during a Recording (jack pulled out, 
 _Avoid_: interruption, disconnect
 
 **Fallback**:
-A Source using the Windows default device because its chosen one is absent, at startup or after a Source loss, until the chosen one returns.
+A Source using the Windows default device because the device chosen for it in this run is absent (it went away, or a Source loss), until the chosen one returns. Not at startup: each run starts on the Windows defaults, with nothing chosen (ADR-0009).
 _Avoid_: auto-switch, failover
 
 **Echo**:

@@ -2,6 +2,8 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 
+using static Duettino.Tests.HiddenMainForm;
+
 namespace Duettino.Tests;
 
 /// <summary>
@@ -90,9 +92,6 @@ public sealed class MainFormDpiTests
         foreach (var control in Descendants(form)) text.Append($"{control.GetType().Name} {control.Bounds}\n");
         return text.ToString();
     }
-
-    static IEnumerable<Control> Descendants(Control parent) =>
-        parent.Controls.Cast<Control>().SelectMany(c => Descendants(c).Prepend(c));
 
     [StructLayout(LayoutKind.Sequential)]
     record struct Rect(int Left, int Top, int Right, int Bottom);

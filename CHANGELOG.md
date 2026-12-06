@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Start on the devices Windows is using right now instead of the ones chosen last time, so a headset just plugged in is the one recorded; a device picked in the lists holds until Duettino is closed, and only the destination folder is remembered between runs (#40).
+
 ## [0.1.1] - 2026-10-27
 
 ### Changed

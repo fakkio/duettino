@@ -54,7 +54,7 @@ Duettino nasce per le call, ma registra tutto ciò che il computer riproduce, in
 - **Niente perso in caso di crash.** Se Duettino o Windows si chiudono durante la registrazione, al prossimo avvio ti propone di recuperare quanto registrato. Se succede qualcosa che Duettino non sa risolvere, si ferma, tiene quello che ha e ti dice perché.
 - **Chiusura sicura.** Chiudere durante una registrazione chiede prima "Fermare e salvare?" e aspetta che il file sia scritto.
 - **Niente driver, niente Missaggio stereo.** Duettino usa una funzione già presente in Windows: nessun cavo virtuale da installare, niente da cambiare nelle impostazioni audio, e va bene qualsiasi microfono, cuffia o cassa.
-- **Ricorda le tue scelte.** Microfono, cuffie e cartella vengono ricordati. Se uno non è collegato, Duettino usa quello predefinito di Windows e te lo dice.
+- **Parte da dove è Windows.** A ogni avvio usa il microfono e le cuffie che Windows sta usando in quel momento, così si registra la cuffia appena collegata. Se ne scegli un altro, resta scelto finché non chiudi Duettino; se si scollega, Duettino usa quello predefinito di Windows e te lo dice. La cartella viene ricordata.
 - **Ti dice cosa non va.** Se Windows blocca il microfono, Duettino ti dice dove consentirlo e comincia a registrarlo appena lo fai.
 - **Italiano e inglese.** La finestra parla italiano su un Windows in italiano, inglese altrove.
 

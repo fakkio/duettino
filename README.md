@@ -55,7 +55,7 @@ Calls are what Duettino was made for, but it records whatever your computer play
 - **Nothing lost to a crash.** If Duettino or Windows closes mid-recording, the next launch offers to recover what was recorded. If something goes wrong that Duettino can't fix, it stops, keeps what it has and tells you why.
 - **Safe to close.** Closing during a recording asks "Stop and save?" first, and waits for the file to be written.
 - **No drivers, no Stereo Mix.** Duettino uses a feature built into Windows: no virtual cable to install, nothing to change in the sound settings, and any microphone, headphones or speakers work.
-- **Remembers your setup.** Your microphone, headphones and folder are remembered. If one isn't connected, Duettino uses the Windows default and tells you.
+- **Starts where Windows is.** Each launch starts on the microphone and headphones Windows is using right now, so a headset you just plugged in is the one recorded. Pick another and it stays picked until you close Duettino; if it's disconnected, Duettino uses the Windows default and tells you. Your folder is remembered.
 - **Says what's wrong.** If Windows blocks the microphone, Duettino says where to allow it, and starts recording it as soon as you do.
 - **English and Italian.** The window speaks Italian on an Italian Windows, English everywhere else.
 

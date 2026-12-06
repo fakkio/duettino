@@ -1,5 +1,3 @@
-using Duettino.Selection;
-
 namespace Duettino.Tests;
 
 public sealed class SettingsTests : IDisposable
@@ -14,12 +12,9 @@ public sealed class SettingsTests : IDisposable
     string SettingsPath => Path.Combine(folder, "Duettino", "settings.json");
 
     [Fact]
-    public void The_chosen_Input_Output_and_destination_folder_survive_a_restart()
+    public void The_destination_folder_survives_a_restart()
     {
-        var saved = new Settings(
-            new AudioEndpoint("{0.0.1.00000000}.{headset-mic}", "Headset Microphone"),
-            new AudioEndpoint("{0.0.0.00000000}.{headphones}", "Headphones"),
-            @"D:\Calls");
+        var saved = new Settings(@"D:\Calls");
 
         saved.Save(SettingsPath);
 
@@ -27,24 +22,40 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Fact]
-    public void Without_a_settings_file_nothing_is_remembered_and_Recording_files_go_to_Documents_Duettino()
+    public void Without_a_settings_file_Recording_files_go_to_Documents_Duettino()
     {
-        var settings = Settings.Load(SettingsPath);
-
-        Assert.Null(settings.Input);
-        Assert.Null(settings.Output);
         Assert.Equal(
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Duettino"),
-            settings.Folder);
+            Settings.Load(SettingsPath).Folder);
+    }
+
+    // Up to 0.1.x the chosen Input and Output were remembered too; now each run starts on the Windows defaults.
+    internal const string SettingsFrom0_1 = """
+        { "Input": { "Id": "{headset-mic}", "Name": "Headset Microphone" },
+          "Output": { "Id": "{headphones}", "Name": "Headphones" },
+          "Folder": "D:\\Calls" }
+        """;
+
+    [Fact]
+    public void A_settings_file_from_0_1_with_the_chosen_devices_still_gives_its_folder()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
+        File.WriteAllText(SettingsPath, SettingsFrom0_1);
+
+        Assert.Equal(new Settings(@"D:\Calls"), Settings.Load(SettingsPath));
     }
 
     [Fact]
-    public void A_remembered_device_is_kept_by_its_ID_even_without_a_name()
+    public void Saving_a_settings_file_from_0_1_again_leaves_the_chosen_devices_out()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-        File.WriteAllText(SettingsPath, """{ "Input": { "Id": "{headset-mic}" }, "Folder": "D:\\Calls" }""");
+        File.WriteAllText(SettingsPath, SettingsFrom0_1);
 
-        Assert.Equal("{headset-mic}", Settings.Load(SettingsPath).Input?.Id);
+        Settings.Load(SettingsPath).Save(SettingsPath);
+
+        var saved = File.ReadAllText(SettingsPath);
+        Assert.DoesNotContain("Input", saved);
+        Assert.DoesNotContain("Output", saved);
     }
 
     [Theory]

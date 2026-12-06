@@ -53,7 +53,10 @@ sealed class MainForm : Form
     };
     readonly Label notice = NoticeLabel();
     readonly ToolTip toolTip = new();
-    Settings settings = Settings.Load(Settings.DefaultPath);
+    readonly string settingsPath;
+    Settings settings;
+    // What the user picked in each list, for this run only: each run starts on the Windows defaults (ADR-0009).
+    readonly Dictionary<Source, AudioEndpoint> chosen = [];
     readonly Dictionary<Source, SourceSelection> selections = [];
     readonly Dictionary<Source, SourceFollower> followers = []; // while recording
     readonly SystemClock clock = new();
@@ -66,8 +69,15 @@ sealed class MainForm : Form
     bool leaving; // the window is closing and leaving the Working file: nothing more is shown
     bool microphoneDenied; // the Input is denied by the Windows privacy settings, and tried again until allowed
 
-    public MainForm()
+    public MainForm() : this(() => new WindowsDeviceCatalogue(), Settings.DefaultPath)
     {
+    }
+
+    /// <summary>On the devices <paramref name="openCatalogue"/> lists, with the settings in <paramref name="settingsPath"/>.</summary>
+    internal MainForm(Func<IDeviceCatalogue> openCatalogue, string settingsPath)
+    {
+        this.settingsPath = settingsPath;
+        settings = Settings.Load(settingsPath);
         // Sizes are given at 96 DPI and scaled to the screen's, at start and whenever the window moves to another one.
         // The start scaling runs when the layout resumes, so it has to be suspended here and resumed at the end.
         SuspendLayout();
@@ -115,7 +125,7 @@ sealed class MainForm : Form
             FollowDevices();
         };
 
-        (catalogue, audioUnavailable) = AudioSystem.Open(() => new WindowsDeviceCatalogue());
+        (catalogue, audioUnavailable) = AudioSystem.Open(openCatalogue);
         recordButton.Enabled = audioUnavailable == null;
         catalogue.Changed += () =>
         {
@@ -249,7 +259,7 @@ sealed class MainForm : Form
     /// <summary>Selects an endpoint for each Source from the active ones, and shows it.</summary>
     void SelectSources()
     {
-        foreach (var source in Sources) selections[source] = SourceSelection.For(catalogue, source, settings.Chosen(source));
+        foreach (var source in Sources) selections[source] = SourceSelection.For(catalogue, source, Chosen(source));
         ShowSelections();
     }
 
@@ -308,14 +318,19 @@ sealed class MainForm : Form
         list.Enabled = recorder == null && selection.Endpoints.Count > 0;
     }
 
-    /// <summary>The user picked <paramref name="endpoint"/> for <paramref name="source"/>: it is remembered from now on.</summary>
+    /// <summary>
+    /// The user picked <paramref name="endpoint"/> for <paramref name="source"/>: it is used for the rest of the run,
+    /// wherever the Windows default goes.
+    /// </summary>
     void Choose(Source source, AudioEndpoint? endpoint)
     {
         if (endpoint == null) return;
-        settings = settings.WithChosen(source, endpoint);
-        SaveSettings();
+        chosen[source] = endpoint;
         SelectSources();
     }
+
+    /// <summary>The endpoint the user picked for <paramref name="source"/> in this run; none: the Windows default.</summary>
+    AudioEndpoint? Chosen(Source source) => chosen.GetValueOrDefault(source);
 
     void ShowFolder()
     {
@@ -357,24 +372,11 @@ sealed class MainForm : Form
     {
         try
         {
-            settings.Save(Settings.DefaultPath);
+            settings.Save(settingsPath);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
         }
-    }
-
-    /// <summary>
-    /// A Source recorded on its preselected Windows default, with nothing chosen yet, keeps that endpoint from now on.
-    /// A chosen endpoint that is absent stays chosen: the Fallback doesn't replace it.
-    /// </summary>
-    void RememberPreselected()
-    {
-        var remembered = settings;
-        foreach (var source in Sources)
-            if (settings.Chosen(source) == null && selections[source].InUse is { } preselected)
-                settings = settings.WithChosen(source, preselected);
-        if (settings != remembered) SaveSettings();
     }
 
     async void OnRecordButtonClick(object? sender, EventArgs e)
@@ -397,10 +399,10 @@ sealed class MainForm : Form
         }
         recorder = started;
         microphoneDenied = false;
-        // Each Source follows its devices from now on, the preselected Windows default counting as chosen.
+        // Each Source follows its devices from now on, the preselected Windows default counting as chosen until the
+        // Recording stops. Then, with nothing picked, the list goes back to following the Windows default.
         foreach (var source in Sources)
-            followers[source] = new SourceFollower(catalogue, clock, source, settings.Chosen(source) ?? selections[source].InUse);
-        RememberPreselected();
+            followers[source] = new SourceFollower(catalogue, clock, source, Chosen(source) ?? selections[source].InUse);
         started.SourceLost += (source, error) => BeginInvoke(() => OnSourceLost(started, source, error));
         started.Failed += error => BeginInvoke(() => OnRecordingFailed(started, error));
         changeFolderButton.Enabled = false;
