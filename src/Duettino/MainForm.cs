@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Duettino.Devices;
 using Duettino.Engine;
 using Duettino.Resources;
@@ -159,14 +160,42 @@ sealed class MainForm : Form
     /// Scaling to the new DPI keeps each field as wide as its column has stretched it, rounding included: set back, the
     /// fields would otherwise widen the window a little more at each move between screens.
     /// </remarks>
-    protected override void OnDpiChanged(DpiChangedEventArgs e)
+    protected override void OnDpiChanged(DpiChangedEventArgs e) => WithoutDrawing(() =>
     {
         base.OnDpiChanged(e);
         var width = LogicalToDeviceUnits(FieldWidth);
         foreach (var field in Fields) field.Width = width;
-    }
+    });
 
     IEnumerable<Control> Fields => [.. lists.Values, .. meters.Values, folderPath];
+
+    /// <summary>
+    /// Runs <paramref name="resize"/> with the window not drawn (WM_SETREDRAW), then draws it whole, its controls
+    /// included, before returning.
+    /// </summary>
+    /// <remarks>
+    /// Drawn as it went, a window rescaled to another DPI showed its controls as black rectangles for a frame (#49).
+    /// Turning drawing back on also shows a window, so a hidden one is left alone.
+    /// </remarks>
+    void WithoutDrawing(Action resize)
+    {
+        const int WM_SETREDRAW = 0x000B;
+        const uint RDW_INVALIDATE = 0x0001, RDW_ERASE = 0x0004, RDW_ALLCHILDREN = 0x0080, RDW_UPDATENOW = 0x0100, RDW_FRAME = 0x0400;
+        bool shown = IsWindowVisible(Handle);
+        if (shown) SendMessage(Handle, WM_SETREDRAW, 0, 0);
+        try
+        {
+            resize();
+        }
+        finally
+        {
+            if (shown)
+            {
+                SendMessage(Handle, WM_SETREDRAW, 1, 0);
+                RedrawWindow(Handle, 0, 0, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN | RDW_UPDATENOW);
+            }
+        }
+    }
 
     protected override async void OnShown(EventArgs e)
     {
@@ -179,7 +208,8 @@ sealed class MainForm : Form
     /// While the window is dragged, it doesn't size itself to its contents: dragged to a screen with another DPI, it
     /// takes the rect Windows suggests, scaled around the pointer. Sized to its contents there instead, it could end
     /// up mostly back on the first screen, whose DPI Windows would then apply again, and so on, bouncing between the
-    /// two until the mouse is released, some controls left half scaled. Dropped, it sizes itself to its contents again.
+    /// two until the mouse is released, some controls left half scaled. Dropped, it sizes itself to its contents again,
+    /// not drawn until it has (as when it rescales).
     /// </para>
     /// <para>
     /// Windows shutting down or logging off is told by WM_QUERYENDSESSION itself, not by the FormClosing event's
@@ -191,7 +221,7 @@ sealed class MainForm : Form
     {
         const int WM_QUERYENDSESSION = 0x0011, WM_ENTERSIZEMOVE = 0x0231, WM_EXITSIZEMOVE = 0x0232;
         if (m.Msg == WM_ENTERSIZEMOVE) AutoSize = false;
-        if (m.Msg == WM_EXITSIZEMOVE) AutoSize = true;
+        if (m.Msg == WM_EXITSIZEMOVE) WithoutDrawing(() => AutoSize = true);
         var outer = sessionEnding;
         sessionEnding = m.Msg == WM_QUERYENDSESSION;
         try
@@ -749,4 +779,13 @@ sealed class MainForm : Form
             return string.Format(Strings.CannotDelete, path, ex.Message);
         }
     }
+
+    [DllImport("user32.dll")]
+    static extern nint SendMessage(nint hWnd, int msg, nint wParam, nint lParam);
+
+    [DllImport("user32.dll")]
+    static extern bool RedrawWindow(nint hWnd, nint updateRect, nint updateRegion, uint flags);
+
+    [DllImport("user32.dll")]
+    static extern bool IsWindowVisible(nint hWnd);
 }

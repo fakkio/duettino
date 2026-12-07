@@ -8,8 +8,9 @@ using static Duettino.Tests.HiddenMainForm;
 namespace Duettino.Tests;
 
 /// <summary>
-/// The window moved to a screen with another DPI, as Windows tells it (WM_DPICHANGED), without showing it: a real
-/// move needs two screens, and showing it would offer Recovery for the user's own files.
+/// The window moved to a screen with another DPI, as Windows tells it (WM_DPICHANGED): a real move needs two screens.
+/// It isn't shown, since that would offer Recovery for the user's own files, except off every screen, in a folder of
+/// the test's own, where being shown is the point.
 /// </summary>
 public sealed class MainFormDpiTests
 {
@@ -136,6 +137,49 @@ public sealed class MainFormDpiTests
         }
     });
 
+    /// <remarks>
+    /// While the window rescales it isn't drawn (WM_SETREDRAW), so its controls don't flash as black rectangles for a
+    /// frame; that flash can only be checked by eye. Turning drawing off clears the window's WS_VISIBLE, so this holds
+    /// that it comes back: left off, the window would stay on screen as a ghost, never repainted and clicked through.
+    /// The window is shown off every screen, in a folder of its own, so it offers no Recovery of the user's files.
+    /// </remarks>
+    [Fact]
+    public void A_shown_window_is_drawn_again_once_moved_to_a_screen_with_another_DPI()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "duettino-tests", Guid.NewGuid().ToString("N"));
+        var settingsPath = Path.Combine(folder, "settings.json");
+        new Settings(folder).Save(settingsPath);
+        try
+        {
+            HiddenMainForm.Run(() => new MainForm(() => new FakeDeviceCatalogue(), settingsPath), form =>
+            {
+                form.StartPosition = FormStartPosition.Manual;
+                form.Location = new Point(-32000, -32000);
+                form.ShowInTaskbar = false;
+                form.Show();
+                Application.DoEvents();
+
+                ChangeDpi(form, AnotherDpi(form.DeviceDpi));
+
+                Assert.True(IsWindowVisible(form.Handle));
+                form.Hide();
+            });
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <remarks>Turning drawing back on sets WS_VISIBLE whatever it was: a hidden window must not come out shown.</remarks>
+    [Fact]
+    public void A_hidden_window_stays_hidden_through_a_DPI_change() => HiddenMainForm.Run(form =>
+    {
+        ChangeDpi(form, AnotherDpi(form.DeviceDpi));
+
+        Assert.False(IsWindowVisible(form.Handle));
+    });
+
     /// <summary>A DPI to move to that differs a lot from <paramref name="home"/>: 250% up from a low one, 100% down from a high one.</summary>
     static int AnotherDpi(int home) => home >= 192 ? 96 : home * 5 / 2;
 
@@ -171,4 +215,7 @@ public sealed class MainFormDpiTests
 
     [DllImport("user32.dll")]
     static extern nint SendMessage(nint hWnd, int msg, nint wParam, nint lParam);
+
+    [DllImport("user32.dll")]
+    static extern bool IsWindowVisible(nint hWnd);
 }
