@@ -1,3 +1,4 @@
+using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
@@ -73,17 +74,86 @@ public sealed class MainFormDpiTests
                 Assert.False(a.Bounds.IntersectsWith(b.Bounds), $"{a.GetType().Name} {a.Bounds} overlaps {b.GetType().Name} {b.Bounds}");
     });
 
+    /// <remarks>
+    /// Dragged across two screens, the window gets a DPI change as soon as most of it is on the other one, with a rect
+    /// Windows scaled around the pointer. If the window then sized itself to its contents instead, most of it could
+    /// land back on the first screen: another DPI change, and so on, bouncing until the mouse is released.
+    /// </remarks>
+    [Fact]
+    public void Dragged_to_a_screen_with_another_DPI_the_window_keeps_the_size_Windows_suggests_until_dropped() => HiddenMainForm.Run(form =>
+    {
+        var home = form.DeviceDpi;
+        var natural = form.Size;
+        var away = AnotherDpi(home);
+
+        SendMessage(form.Handle, WM_ENTERSIZEMOVE, 0, 0);
+        var suggested = ChangeDpi(form, away);
+        Assert.Equal(suggested, form.Size);
+        suggested = ChangeDpi(form, home);
+        Assert.Equal(suggested, form.Size);
+        SendMessage(form.Handle, WM_EXITSIZEMOVE, 0, 0);
+        Application.DoEvents();
+
+        // Dropped: back to its own size, the one it has on this screen.
+        Assert.Equal(natural, form.Size);
+    });
+
+    /// <remarks>
+    /// WinForms rescales a control's own font as soon as Windows announces another DPI, before the window moves: with
+    /// one of their own, the toggles grew on the spot, and Win+Right left the window zoomed where it was instead of
+    /// moving it to the next screen. Windows' own move to the next screen can't be driven from a test (it ignores a
+    /// simulated Win key), so this holds the cause instead: the toggles keep the window's font.
+    /// </remarks>
+    [Fact]
+    public void The_Dont_record_toggles_have_no_font_of_their_own_for_WinForms_to_rescale_early() => HiddenMainForm.Run(form =>
+    {
+        var toggles = Descendants(form).OfType<MuteButton>().ToList();
+
+        Assert.NotEmpty(toggles);
+        Assert.All(toggles, t => Assert.Same(form.Font, t.Font));
+    });
+
+    /// <remarks>
+    /// An icon left at its 96 DPI size makes the window come out of a DPI change at a size other than the one Windows
+    /// suggested; dragged across two screens, it then bounces between their DPIs.
+    /// </remarks>
+    [Fact]
+    public void On_a_screen_with_another_DPI_the_Dont_record_toggles_and_their_icons_grow_with_it() => HiddenMainForm.Run(form =>
+    {
+        var toggles = Descendants(form).OfType<MuteButton>().ToList();
+        var before = toggles.ToDictionary(t => t, t => (Bounds: t.Size, Points: t.IconFont.Size));
+        var away = AnotherDpi(form.DeviceDpi);
+        var ratio = away / (double)form.DeviceDpi;
+
+        ChangeDpi(form, away);
+
+        Assert.NotEmpty(toggles);
+        foreach (var toggle in toggles)
+        {
+            Assert.InRange(toggle.IconFont.Size, before[toggle].Points * ratio * 0.9, before[toggle].Points * ratio * 1.1);
+            Assert.InRange(toggle.Width, before[toggle].Bounds.Width * ratio * 0.8, before[toggle].Bounds.Width * ratio * 1.2);
+            Assert.InRange(toggle.Height, before[toggle].Bounds.Height * ratio * 0.8, before[toggle].Bounds.Height * ratio * 1.2);
+        }
+    });
+
     /// <summary>A DPI to move to that differs a lot from <paramref name="home"/>: 250% up from a low one, 100% down from a high one.</summary>
     static int AnotherDpi(int home) => home >= 192 ? 96 : home * 5 / 2;
 
-    /// <summary>What Windows sends when the window moves to a screen at <paramref name="dpi"/>: the window, resized in proportion.</summary>
-    static void ChangeDpi(Form form, int dpi)
+    const int WM_ENTERSIZEMOVE = 0x0231, WM_EXITSIZEMOVE = 0x0232;
+
+    /// <summary>
+    /// What Windows sends when the window moves to a screen at <paramref name="dpi"/>: the window, resized in
+    /// proportion. Returns the size it suggested.
+    /// </summary>
+    static Size ChangeDpi(Form form, int dpi)
     {
         const int WM_DPICHANGED = 0x02E0;
         var ratio = dpi / (double)form.DeviceDpi;
         var suggested = new Rect(form.Left, form.Top, form.Left + (int)(form.Width * ratio), form.Top + (int)(form.Height * ratio));
+        var size = new Size(suggested.Right - suggested.Left, suggested.Bottom - suggested.Top);
         SendMessage(form.Handle, WM_DPICHANGED, (dpi << 16) | dpi, ref suggested);
         Application.DoEvents();
+        return size;
     }
 
     static string Layout(Form form)
@@ -98,4 +168,7 @@ public sealed class MainFormDpiTests
 
     [DllImport("user32.dll")]
     static extern nint SendMessage(nint hWnd, int msg, nint wParam, ref Rect lParam);
+
+    [DllImport("user32.dll")]
+    static extern nint SendMessage(nint hWnd, int msg, nint wParam, nint lParam);
 }

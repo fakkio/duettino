@@ -175,13 +175,23 @@ sealed class MainForm : Form
     }
 
     /// <remarks>
+    /// <para>
+    /// While the window is dragged, it doesn't size itself to its contents: dragged to a screen with another DPI, it
+    /// takes the rect Windows suggests, scaled around the pointer. Sized to its contents there instead, it could end
+    /// up mostly back on the first screen, whose DPI Windows would then apply again, and so on, bouncing between the
+    /// two until the mouse is released, some controls left half scaled. Dropped, it sizes itself to its contents again.
+    /// </para>
+    /// <para>
     /// Windows shutting down or logging off is told by WM_QUERYENDSESSION itself, not by the FormClosing event's
     /// CloseReason: WinForms leaves that at WindowsShutDown after a shutdown another app cancels, so a later close from
     /// elsewhere (Task Manager's End task) would skip "Stop and save?".
+    /// </para>
     /// </remarks>
     protected override void WndProc(ref Message m)
     {
-        const int WM_QUERYENDSESSION = 0x0011;
+        const int WM_QUERYENDSESSION = 0x0011, WM_ENTERSIZEMOVE = 0x0231, WM_EXITSIZEMOVE = 0x0232;
+        if (m.Msg == WM_ENTERSIZEMOVE) AutoSize = false;
+        if (m.Msg == WM_EXITSIZEMOVE) AutoSize = true;
         var outer = sessionEnding;
         sessionEnding = m.Msg == WM_QUERYENDSESSION;
         try
