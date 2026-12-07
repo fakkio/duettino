@@ -634,6 +634,24 @@ public sealed class RecordingTests : IDisposable
     }
 
     [Fact]
+    public void A_Source_muted_as_the_Recording_starts_is_silent_from_its_first_frame_until_unmuted()
+    {
+        // Muted before Record, as the window does: the Input is left out from the start, then back in at 515 ms.
+        using var recording = Start();
+        recording.SetMuted(Source.Input, true);
+        for (int ms = 0; ms < 1000; ms += 10)
+        {
+            DeliverTone(recording, Source.Input, Packets.MonoFloat, 0, [ms], 440);
+            if (ms == 500) recording.SetMuted(Source.Input, false);
+        }
+
+        var file = StopAndRead(recording);
+
+        Assert.All(Enumerable.Range(0, 515 * 48 + 1), i => Assert.Equal(0, file.Input(i)));
+        AssertTone(file.Input, 525, 997, toneStartMs: 0, hz: 440);
+    }
+
+    [Fact]
     public void A_muted_Source_still_reports_its_peak_for_the_meter()
     {
         using var recording = Start();

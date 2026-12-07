@@ -8,7 +8,7 @@ namespace Duettino.Tests;
 
 /// <summary>
 /// The "Don't record" toggles, in a window with no device at all: Record then records silence without opening any,
-/// into a folder of the test's own.
+/// into a folder of the test's own. What a muted Source writes is the engine's, tested on the Recording itself.
 /// </summary>
 public sealed class MainFormMuteTests : IDisposable
 {
@@ -29,30 +29,31 @@ public sealed class MainFormMuteTests : IDisposable
     void RunForm(Action<MainForm> test) => Run(() => new MainForm(() => new FakeDeviceCatalogue(), SettingsPath), test);
 
     [Fact]
-    public void The_toggles_can_be_pressed_only_while_recording() => RunForm(form =>
+    public void The_toggles_can_be_pressed_before_during_and_after_a_Recording() => RunForm(form =>
     {
-        Assert.All(Toggles(form), t => Assert.False(t.Enabled));
+        Assert.All(Toggles(form), t => Assert.True(t.Enabled));
 
         Record(form);
         Assert.All(Toggles(form), t => Assert.True(t.Enabled));
 
         StopAndWait(form);
-        Assert.All(Toggles(form), t => Assert.False(t.Enabled));
+        Assert.All(Toggles(form), t => Assert.True(t.Enabled));
     });
 
     [Fact]
-    public void Pressing_a_toggle_shows_its_Source_not_recorded_by_its_state_its_label_its_meter_and_a_text() => RunForm(form =>
+    public void Pressing_a_toggle_shows_its_Source_not_recorded_by_its_state_its_icon_its_name_and_its_meter() => RunForm(form =>
     {
         Record(form);
         var input = Toggle(form, Source.Input);
-        Assert.Equal(Strings.DontRecordInputButton, input.Text);
+        Assert.Equal(Strings.DontRecordInputButton, input.AccessibleName);
 
+        var recordedIcon = input.Text;
         Press(input);
 
         Assert.True(input.Checked);
-        Assert.Equal(Strings.InputNotRecordedButton, input.Text);
+        Assert.NotEqual(recordedIcon, input.Text);
+        Assert.Equal(Strings.InputNotRecordedButton, input.AccessibleName);
         Assert.True(Meter(form, Source.Input).NotRecorded);
-        Assert.Contains(Descendants(form).OfType<Label>(), l => l.Text == Strings.InputNotRecordedMeter);
         // The Output carries on as it was.
         Assert.False(Toggle(form, Source.Output).Checked);
         Assert.False(Meter(form, Source.Output).NotRecorded);
@@ -60,26 +61,37 @@ public sealed class MainFormMuteTests : IDisposable
         Press(input);
 
         Assert.False(input.Checked);
-        Assert.Equal(Strings.DontRecordInputButton, input.Text);
+        Assert.Equal(Strings.DontRecordInputButton, input.AccessibleName);
         Assert.False(Meter(form, Source.Input).NotRecorded);
-        Assert.DoesNotContain(Descendants(form).OfType<Label>(), l => l.Text == Strings.InputNotRecordedMeter);
         StopAndWait(form);
     });
 
     [Fact]
-    public void Every_Recording_starts_with_both_Sources_recorded_and_nothing_about_it_is_remembered() => RunForm(form =>
+    public void A_toggle_pressed_before_Record_holds_through_the_Recording() => RunForm(form =>
     {
+        var input = Toggle(form, Source.Input);
+        Press(input);
+
+        Record(form);
+
+        Assert.True(input.Checked);
+        Assert.True(Meter(form, Source.Input).NotRecorded);
+        Assert.False(Toggle(form, Source.Output).Checked);
+        StopAndWait(form);
+    });
+
+    [Fact]
+    public void Stop_unpresses_both_toggles_and_nothing_about_them_is_remembered() => RunForm(form =>
+    {
+        // A mute forgotten from one Recording would leave the next one silent.
         var settingsBefore = File.ReadAllText(SettingsPath);
         Record(form);
         foreach (var toggle in Toggles(form)) Press(toggle);
 
         StopAndWait(form);
+
         Assert.All(Toggles(form), t => Assert.False(t.Checked));
         Assert.All(Descendants(form).OfType<LevelMeter>(), m => Assert.False(m.NotRecorded));
-
-        Record(form);
-        Assert.All(Toggles(form), t => Assert.False(t.Checked));
-        StopAndWait(form);
         Assert.Equal(settingsBefore, File.ReadAllText(SettingsPath));
     });
 

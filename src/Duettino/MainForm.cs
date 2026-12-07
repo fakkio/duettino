@@ -35,11 +35,6 @@ sealed class MainForm : Form
     readonly Dictionary<Source, ComboBox> lists = Sources.ToDictionary(s => s, _ => DeviceList());
     readonly Dictionary<Source, LevelMeter> meters = Sources.ToDictionary(s => s, Meter);
     readonly Dictionary<Source, MuteButton> muteButtons = Sources.ToDictionary(s => s, s => new MuteButton(s));
-    // Beside each meter: says, in words, that its Source is left out of the Recording; empty otherwise.
-    readonly Dictionary<Source, Label> notRecordedLabels = Sources.ToDictionary(s => s, _ => new Label
-    {
-        AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 0, 3, 0),
-    });
     readonly System.Windows.Forms.Timer recordingTick = new() { Interval = LevelMeter.RefreshIntervalMs };
     readonly Label deviceNotice = NoticeLabel();
     readonly Label folderPath = new()
@@ -108,12 +103,10 @@ sealed class MainForm : Form
         layout.Controls.Add(lists[Source.Input], 1, 0);
         layout.Controls.Add(muteButtons[Source.Input], 2, 0);
         layout.Controls.Add(meters[Source.Input], 1, 1);
-        layout.Controls.Add(notRecordedLabels[Source.Input], 2, 1);
         layout.Controls.Add(FieldLabel(Strings.OutputLabel), 0, 2);
         layout.Controls.Add(lists[Source.Output], 1, 2);
         layout.Controls.Add(muteButtons[Source.Output], 2, 2);
         layout.Controls.Add(meters[Source.Output], 1, 3);
-        layout.Controls.Add(notRecordedLabels[Source.Output], 2, 3);
         layout.Controls.Add(deviceNotice, 1, 4);
         layout.SetColumnSpan(deviceNotice, 2);
         layout.Controls.Add(FieldLabel(Strings.FolderLabel), 0, 5);
@@ -130,7 +123,7 @@ sealed class MainForm : Form
             list.SelectionChangeCommitted += (_, _) => Choose(source, list.SelectedItem as AudioEndpoint);
         foreach (var (source, button) in muteButtons)
         {
-            toolTip.SetToolTip(button, button.AccessibleDescription);
+            toolTip.SetToolTip(button, button.ToolTipText);
             button.CheckedChanged += (_, _) => OnMuteChanged(source, button.Checked);
         }
         changeFolderButton.Click += (_, _) => ChangeFolder();
@@ -143,6 +136,7 @@ sealed class MainForm : Form
 
         (catalogue, audioUnavailable) = AudioSystem.Open(openCatalogue);
         recordButton.Enabled = audioUnavailable == null;
+        foreach (var button in muteButtons.Values) button.Enabled = audioUnavailable == null;
         catalogue.Changed += () =>
         {
             deviceRefresh.Stop();
@@ -413,8 +407,6 @@ sealed class MainForm : Form
             notice.Text = string.Format(Strings.CannotStart, ErrorText(ex));
             return;
         }
-        // Every Recording starts with both Sources recorded: a mute left on from the last one would record silence.
-        ResetMuteButtons();
         recorder = started;
         microphoneDenied = false;
         // Each Source follows its devices from now on, the preselected Windows default counting as chosen until the
@@ -430,32 +422,34 @@ sealed class MainForm : Form
         // Start holds this thread while Windows opens the devices, which can take a moment: draw the Stop button in full first.
         recordRow.PerformLayout();
         Update();
+        // A Source left out before Record is left out from the Recording's first frame.
+        foreach (var (source, button) in muteButtons)
+            if (button.Checked) started.SetMuted(source, true);
         started.Start(InUseId(Source.Input), InUseId(Source.Output));
         foreach (var (source, follower) in followers) selections[source] = follower.Selection;
         ShowSelections();
-        foreach (var button in muteButtons.Values) button.Enabled = true;
         recordingTick.Start();
     }
 
     /// <summary>
     /// A "Don't record" toggle was pressed or unpressed: the Source is left out of the Recording from now, or back in
-    /// it, and its meter and the text beside it say so. Its capture runs on, and its meter still shows its level.
+    /// it, and its meter says so. Its capture runs on, and its meter still shows its level. Pressed before Record, it
+    /// leaves the Source out from the start.
     /// </summary>
     void OnMuteChanged(Source source, bool muted)
     {
         if (Activity == WindowActivity.Recording) recorder!.SetMuted(source, muted);
+        toolTip.SetToolTip(muteButtons[source], muteButtons[source].ToolTipText);
         meters[source].NotRecorded = muted;
-        notRecordedLabels[source].Text = !muted ? "" : source == Source.Input ? Strings.InputNotRecordedMeter : Strings.OutputNotRecordedMeter;
     }
 
-    /// <summary>Unpresses the "Don't record" toggles and locks them: they only work while a Recording runs.</summary>
+    /// <summary>
+    /// Unpresses the "Don't record" toggles when a Recording stops: a mute forgotten from one Recording would leave
+    /// the next one silent. Pressing one again before the next Record leaves its Source out from the start.
+    /// </summary>
     void ResetMuteButtons()
     {
-        foreach (var button in muteButtons.Values)
-        {
-            button.Enabled = false;
-            button.Checked = false;
-        }
+        foreach (var button in muteButtons.Values) button.Checked = false;
     }
 
     string? InUseId(Source source) => followers[source].Selection.InUse?.Id;
