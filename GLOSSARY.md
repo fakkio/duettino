@@ -44,6 +44,10 @@ _Avoid_: interruption, disconnect
 A Source using the Windows default device because the device chosen for it in this run is absent (it went away, or a Source loss), until the chosen one returns. Not at startup: each run starts on the Windows defaults, with nothing chosen (ADR-0009).
 _Avoid_: auto-switch, failover
 
+**Muted**:
+Said of a Source the user leaves out of the Recording for a while, with its "Don't record" button: it is written as silence, while its capture, the call and Windows carry on. Only the Recording changes, never what the user or the other side hears.
+_Avoid_: paused, off, disabled
+
 **Echo**:
 The Output coming back into the Input (through the air or the hardware), so the same sound appears twice in the Mix.
 _Avoid_: feedback, bleed

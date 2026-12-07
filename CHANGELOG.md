@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Leave the Input or the Output out of the Recording for a while with the "Don't record" button next to it: that side is silence in the file until the button is pressed again, without a click at either edge, while the call and the other side carry on. Its meter keeps showing the level, hatched in grey and marked "Not recorded". Every Recording starts with both sides recorded (#42).
+
 ### Changed
 - Start on the devices Windows is using right now instead of the ones chosen last time, so a headset just plugged in is the one recorded; a device picked in the lists holds until Duettino is closed, and only the destination folder is remembered between runs (#40).
 - Show the Input meter in orange and the Output meter in teal, the colours the README and the site give what you say and what you hear; when a side is about to clip, its bar turns dark red and a clip lamp lights up at the meter's right end, so the warning doesn't rely on colour alone (#41).

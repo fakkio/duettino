@@ -95,4 +95,19 @@ public sealed class LevelingTests : IDisposable
         double noiseGain = MixLevel(mix, 20, 40) - 20 * Math.Log10(noise / Math.Sqrt(2));
         Assert.True(noiseGain <= voiceGain + 0.5, $"room noise gets {noiseGain:F1} dB, my voice {voiceGain:F1} dB");
     }
+
+    [Fact]
+    public void A_muted_stretch_stays_silent_and_leaves_the_leveling_of_the_rest_as_it_would_be_without_it()
+    {
+        // I speak for 40 s, muted (exact zero, its edges fading over 10 ms) from 10.05 s to 30.05 s, a stretch not
+        // aligned to Leveling's blocks; the other side is silent throughout.
+        const double voice = 0.05;
+        static double Mute(int i) => Math.Clamp(Math.Max(10.05 * Rate - i, i - 30.05 * Rate) / (Rate / 100.0), 0, 1);
+        var plain = Finalize(40, i => (Tone(i, 300, voice), 0, 0));
+        var muted = Finalize(40, i => ((short)Math.Round(Tone(i, 300, voice) * Mute(i)), 0, 0));
+
+        Assert.All(Enumerable.Range((int)(10.05 * Rate), 20 * Rate), i => Assert.Equal(0, muted[2 * i]));
+        Assert.InRange(MixLevel(muted, 1, 10) - MixLevel(plain, 1, 10), -0.1, 0.1);
+        Assert.InRange(MixLevel(muted, 31, 39) - MixLevel(plain, 31, 39), -0.1, 0.1);
+    }
 }

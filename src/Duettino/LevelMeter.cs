@@ -1,3 +1,6 @@
+using System.ComponentModel;
+using System.Drawing.Drawing2D;
+
 namespace Duettino;
 
 /// <summary>
@@ -35,7 +38,31 @@ sealed class LevelMeter : Control
         TabStop = false;
     }
 
+    /// <summary>
+    /// The hatch of the bar while its Source is left out of the Recording: Windows' grey text, about 4:1 against
+    /// the track (WCAG asks 3:1 of graphics), so it still reads as a level, but in stripes, not its Source's colour.
+    /// </summary>
+    public static readonly Color NotRecordedColour = SystemColors.GrayText;
+
+    bool notRecorded;
+
     public Color BarColour { get; }
+
+    /// <summary>
+    /// Whether the Source is left out of the Recording: the bar still shows its level, so speaking while muted shows,
+    /// but hatched in grey instead of its colour.
+    /// </summary>
+    [DefaultValue(false)]
+    public bool NotRecorded
+    {
+        get => notRecorded;
+        set
+        {
+            if (value == notRecorded) return;
+            notRecorded = value;
+            Invalidate();
+        }
+    }
 
     /// <summary>Whether the bar is within 1 dB of full scale: the Source is about to clip.</summary>
     public bool IsHot => levelDb >= HotDb;
@@ -78,7 +105,10 @@ sealed class LevelMeter : Control
 
         int filled = (int)Math.Round(track.Width * Fraction);
         if (filled == 0) return;
-        using var bar = new SolidBrush(BarColour);
-        e.Graphics.FillRectangle(IsHot ? hot : bar, track with { Width = filled });
+        // Not recorded, the clip lamp still warns, but the bar stays hatched: what it shows isn't in the Recording.
+        using Brush bar = NotRecorded
+            ? new HatchBrush(HatchStyle.WideUpwardDiagonal, NotRecordedColour, SystemColors.ControlLight)
+            : new SolidBrush(BarColour);
+        e.Graphics.FillRectangle(IsHot && !NotRecorded ? hot : bar, track with { Width = filled });
     }
 }

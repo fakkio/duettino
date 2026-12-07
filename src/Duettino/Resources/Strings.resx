@@ -164,4 +164,36 @@
 Start the Windows Audio service, then open Duettino again.</value>
     <comment>Notice when the Windows audio system can't be reached at startup: no device is listed and Record is disabled. {0}: the error message, which may end with its HRESULT in brackets, hence the line break.</comment>
   </data>
+  <data name="DontRecordInputButton" xml:space="preserve">
+    <value>Don't record the Input</value>
+    <comment>Toggle button next to the Input list, unpressed: pressing it leaves the Input out of the Recording (silence) until pressed again. It must not read as muting the microphone itself.</comment>
+  </data>
+  <data name="DontRecordOutputButton" xml:space="preserve">
+    <value>Don't record the Output</value>
+    <comment>Toggle button next to the Output list, unpressed: pressing it leaves the Output out of the Recording (silence) until pressed again. It must not read as muting the speakers or headphones.</comment>
+  </data>
+  <data name="InputNotRecordedButton" xml:space="preserve">
+    <value>⊘ Input not recorded</value>
+    <comment>The Input's toggle button, pressed: the Input is left out of the Recording.</comment>
+  </data>
+  <data name="OutputNotRecordedButton" xml:space="preserve">
+    <value>⊘ Output not recorded</value>
+    <comment>The Output's toggle button, pressed: the Output is left out of the Recording.</comment>
+  </data>
+  <data name="InputNotRecordedMeter" xml:space="preserve">
+    <value>Not recorded</value>
+    <comment>Next to the Input's level meter while the Input is left out of the Recording; the meter still shows its level.</comment>
+  </data>
+  <data name="OutputNotRecordedMeter" xml:space="preserve">
+    <value>Not recorded</value>
+    <comment>Next to the Output's level meter while the Output is left out of the Recording; the meter still shows its level.</comment>
+  </data>
+  <data name="InputMuteTip" xml:space="preserve">
+    <value>Leaves the Input out of the Recording, as silence, until you click again. Your microphone stays on, in Windows and in the call.</value>
+    <comment>Tooltip and accessible description of the Input's toggle button.</comment>
+  </data>
+  <data name="OutputMuteTip" xml:space="preserve">
+    <value>Leaves the Output out of the Recording, as silence, until you click again. You still hear it, and the call goes on as usual.</value>
+    <comment>Tooltip and accessible description of the Output's toggle button.</comment>
+  </data>
 </root>

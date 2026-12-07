@@ -538,4 +538,129 @@ public sealed class RecordingTests : IDisposable
         recording.Advance();
         Assert.Equal(TimeSpan.FromMilliseconds(1500), recording.Elapsed);
     }
+
+    /// <summary>
+    /// Both Sources play a 440 Hz tone from 0 to 2 s, each packet arriving 15 ms after its capture; the Input is muted
+    /// when the clock reads 615 ms, and unmuted at 1215 ms.
+    /// </summary>
+    WorkingFile RecordWithTheInputMutedFrom615To1215()
+    {
+        using var recording = Start();
+        for (int ms = 0; ms < 2000; ms += 10)
+        {
+            DeliverTone(recording, Source.Input, Packets.MonoFloat, 0, [ms], 440);
+            DeliverTone(recording, Source.Output, Packets.StereoFloat, 0, [ms], 440);
+            if (ms == 600) recording.SetMuted(Source.Input, true);
+            if (ms == 1200) recording.SetMuted(Source.Input, false);
+        }
+        return StopAndRead(recording);
+    }
+
+    [Fact]
+    public void A_muted_Source_is_recorded_as_silence_from_the_click_to_the_unmute_and_the_other_Source_carries_on()
+    {
+        var file = RecordWithTheInputMutedFrom615To1215();
+
+        Assert.Equal(2005 * 48, file.Frames); // the last packet arrived at 2005 ms
+        AssertTone(file.Input, 3, 605, toneStartMs: 0, hz: 440);
+        Assert.All(Enumerable.Range(615 * 48, 600 * 48 + 1), i => Assert.Equal(0, file.Input(i)));
+        AssertTone(file.Input, 1225, 1997, toneStartMs: 0, hz: 440);
+        AssertTone(file.OutputLeft, 3, 1997, toneStartMs: 0, hz: 440);
+    }
+
+    [Fact]
+    public void The_edges_of_a_muted_stretch_fade_rather_than_click()
+    {
+        var file = RecordWithTheInputMutedFrom615To1215();
+
+        // From one frame to the next, the Input never moves much more than the tone itself does; a cut would jump.
+        double toneStep = 0.5 * 2 * Math.PI * 440 / Rate * short.MaxValue;
+        foreach (int edgeMs in new[] { 615, 1215 })
+            Assert.All(Enumerable.Range((edgeMs - 30) * 48, 60 * 48), i =>
+                Assert.InRange(Math.Abs(file.Input(i) - file.Input(i - 1)), 0, 1.1 * toneStep));
+        Assert.InRange(Rms(file.Input, 605, 615), 0.2 * ToneRms, 0.8 * ToneRms);
+        Assert.InRange(Rms(file.Input, 1215, 1225), 0.2 * ToneRms, 0.8 * ToneRms);
+    }
+
+    [Fact]
+    public void Audio_captured_before_the_click_is_kept_however_late_it_arrives_and_none_spills_into_the_muted_stretch()
+    {
+        // A 16 kHz Output whose packets arrive 200 ms after capture, muted at 615 ms until Stop: the packets captured
+        // from 415 to 615 ms arrive after the click, and the resampler holds some of its audio back across it.
+        var format = new SourceFormat(16000, 2, SampleType.Float32);
+        using var recording = Start();
+        bool muted = false;
+        for (int ms = 0; ms < 1500; ms += 10)
+        {
+            if (!muted && ms + 200 >= 615)
+            {
+                RunUntil(recording, 615);
+                recording.SetMuted(Source.Output, true);
+                muted = true;
+            }
+            RunUntil(recording, ms + 200);
+            long first = (long)ms * 16;
+            recording.Deliver(Source.Output, format, Packets.Encode(format, 160, (i, _) => (float)(0.5 * Math.Sin(2 * Math.PI * 440 * (first + i) / 16000))), At(ms));
+        }
+        RunUntil(recording, 1700);
+
+        var file = StopAndRead(recording);
+
+        AssertTone(file.OutputLeft, 3, 605, toneStartMs: 0, hz: 440);
+        Assert.All(Enumerable.Range(615 * 48, file.Frames - 615 * 48), i => Assert.Equal((0, 0), (file.OutputLeft(i), file.OutputRight(i))));
+    }
+
+    [Fact]
+    public void A_muted_Input_lost_and_back_on_a_Fallback_device_stays_muted_until_unmuted()
+    {
+        // The Input is muted at 615 ms; its headset goes at 800 ms and it is back at 1000 ms on a 44.1 kHz Fallback;
+        // it is unmuted at 1415 ms.
+        using var recording = Start();
+        for (int ms = 0; ms < 2000; ms += 10)
+        {
+            if (ms < 800) DeliverTone(recording, Source.Input, Packets.MonoFloat, 0, [ms], 440);
+            if (ms >= 1000) DeliverTone(recording, Source.Input, new SourceFormat(44100, 1, SampleType.Float32), 0, [ms], 440);
+            DeliverTone(recording, Source.Output, Packets.StereoFloat, 0, [ms], 440);
+            if (ms == 600) recording.SetMuted(Source.Input, true);
+            if (ms == 1400) recording.SetMuted(Source.Input, false);
+        }
+
+        var file = StopAndRead(recording);
+
+        AssertTone(file.Input, 3, 605, toneStartMs: 0, hz: 440);
+        Assert.All(Enumerable.Range(615 * 48, 800 * 48 + 1), i => Assert.Equal(0, file.Input(i)));
+        AssertTone(file.Input, 1425, 1997, toneStartMs: 0, hz: 440);
+        AssertTone(file.OutputLeft, 3, 1997, toneStartMs: 0, hz: 440);
+    }
+
+    [Fact]
+    public void A_muted_Source_still_reports_its_peak_for_the_meter()
+    {
+        using var recording = Start();
+        recording.SetMuted(Source.Input, true);
+
+        DeliverTone(recording, Source.Input, Packets.MonoFloat, 0, [0, 10], 440, amplitude: 0.5);
+
+        Assert.InRange(recording.TakePeak(Source.Input), 0.49f, 0.5f);
+    }
+
+    [Fact]
+    public void Muting_a_muted_Source_or_unmuting_an_unmuted_one_changes_nothing()
+    {
+        using var recording = Start();
+        recording.SetMuted(Source.Input, false);
+        for (int ms = 0; ms < 1000; ms += 10)
+        {
+            DeliverTone(recording, Source.Input, Packets.MonoFloat, 0, [ms], 440);
+            if (ms == 300) recording.SetMuted(Source.Input, true);
+            if (ms == 500) recording.SetMuted(Source.Input, true); // muted already: still muted from 315 ms
+            if (ms == 700) recording.SetMuted(Source.Input, false);
+        }
+
+        var file = StopAndRead(recording);
+
+        AssertTone(file.Input, 3, 305, toneStartMs: 0, hz: 440);
+        Assert.All(Enumerable.Range(315 * 48, 400 * 48 + 1), i => Assert.Equal(0, file.Input(i)));
+        AssertTone(file.Input, 725, 997, toneStartMs: 0, hz: 440);
+    }
 }

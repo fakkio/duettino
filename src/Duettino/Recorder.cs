@@ -46,6 +46,9 @@ sealed class Recorder
     /// <inheritdoc cref="Recording.TakePeak"/>
     public float TakePeak(Source source) => recording.TakePeak(source);
 
+    /// <inheritdoc cref="Recording.SetMuted"/>
+    public void SetMuted(Source source, bool muted) => recording.SetMuted(source, muted);
+
     /// <summary>
     /// Opens the Working file in <paramref name="folder"/>, the Recording's clock starting now. Subscribe to the events,
     /// then <see cref="Start"/> at once: no Source is captured before.

@@ -25,6 +25,8 @@ public sealed class Recording : IDisposable
     readonly SourceTimeline output = new(channels: 2);
     readonly FormatConverter inputConverter;
     readonly FormatConverter outputConverter;
+    readonly MuteMask inputMute = new();
+    readonly MuteMask outputMute = new();
     readonly float[] inputChunk = new float[ChunkFrames];
     readonly float[] outputChunk = new float[ChunkFrames * 2];
     readonly short[] fileChunk = new short[ChunkFrames * 3];
@@ -76,6 +78,19 @@ public sealed class Recording : IDisposable
     /// </summary>
     public float TakePeak(Source source) => Converter(source).TakePeak();
 
+    /// <summary>
+    /// Mutes or unmutes <paramref name="source"/> in the Recording, from the current clock time: a muted Source is
+    /// written as silence, its edges fading over 10 ms, while its capture runs on and its peak still reaches the meter.
+    /// Muting a muted Source, or unmuting an unmuted one, changes nothing. A Recording starts with neither muted.
+    /// </summary>
+    public void SetMuted(Source source, bool muted)
+    {
+        long position = FrameAt(clock.Now);
+        var mask = Mask(source);
+        if (muted) mask.Mute(position);
+        else mask.Unmute(position);
+    }
+
     /// <summary>Writes the Working file up to the safety latency behind the clock. Call it every few milliseconds.</summary>
     public void Advance()
     {
@@ -123,12 +138,16 @@ public sealed class Recording : IDisposable
 
     FormatConverter Converter(Source source) => source == Source.Input ? inputConverter : outputConverter;
 
+    MuteMask Mask(Source source) => source == Source.Input ? inputMute : outputMute;
+
     long FrameAt(long ticks) => (long)Math.Round((ticks - startTicks) * (double)Rate / TimeSpan.TicksPerSecond);
 
     void WriteChunk(int frames)
     {
         input.Read(inputChunk.AsSpan(0, frames));
         output.Read(outputChunk.AsSpan(0, frames * 2));
+        inputMute.Apply(inputChunk.AsSpan(0, frames), 1, writtenFrames);
+        outputMute.Apply(outputChunk.AsSpan(0, frames * 2), 2, writtenFrames);
         for (int i = 0; i < frames; i++)
         {
             fileChunk[3 * i] = ToPcm16(inputChunk[i]);

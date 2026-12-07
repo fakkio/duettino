@@ -103,10 +103,35 @@ public sealed class LevelMeterTests
         Assert.Contains(row, pixel => pixel != LevelMeter.HotColour.ToArgb());
     });
 
-    /// <summary>Paints a meter at its 96 DPI size in the window after it shows <paramref name="peak"/>.</summary>
-    static void Paint(float peak, Action<Bitmap> check)
+    /// <summary>
+    /// Not by colour alone: the bar of a Source left out of the Recording is hatched in grey, a pattern, and still
+    /// shows the level.
+    /// </summary>
+    [Fact]
+    public void Not_recorded_the_bar_is_hatched_in_grey_instead_of_its_Source_colour() => Paint(0.1f, image =>
     {
-        using var meter = new LevelMeter(Bar) { Width = 320, Height = 6 };
+        // The filled part: two thirds of the track, at -20 dBFS.
+        var filled = Enumerable.Range(0, image.Width / 2).Select(x => image.GetPixel(x, image.Height / 2).ToArgb()).ToList();
+        Assert.DoesNotContain(Bar.ToArgb(), filled);
+        Assert.Contains(LevelMeter.NotRecordedColour.ToArgb(), filled);
+        Assert.Contains(SystemColors.ControlLight.ToArgb(), filled);
+    }, notRecorded: true);
+
+    [Fact]
+    public void Recorded_again_the_bar_is_back_in_its_Source_colour()
+    {
+        using var meter = new LevelMeter(Bar) { NotRecorded = true };
+
+        meter.NotRecorded = false;
+
+        Assert.False(meter.NotRecorded);
+        Paint(0.1f, image => Assert.Equal(Bar.ToArgb(), image.GetPixel(1, image.Height / 2).ToArgb()));
+    }
+
+    /// <summary>Paints a meter at its 96 DPI size in the window after it shows <paramref name="peak"/>.</summary>
+    static void Paint(float peak, Action<Bitmap> check, bool notRecorded = false)
+    {
+        using var meter = new LevelMeter(Bar) { Width = 320, Height = 6, NotRecorded = notRecorded };
         meter.ShowPeak(peak);
         using var image = new Bitmap(meter.Width, meter.Height);
         meter.DrawToBitmap(image, new Rectangle(Point.Empty, meter.Size));

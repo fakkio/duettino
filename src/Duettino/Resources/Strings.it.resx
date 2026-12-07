@@ -146,4 +146,28 @@
     <value>L'audio di Windows non è disponibile: {0}
 Avvia il servizio Audio di Windows, poi riapri Duettino.</value>
   </data>
+  <data name="DontRecordInputButton" xml:space="preserve">
+    <value>Non registrare l'ingresso</value>
+  </data>
+  <data name="DontRecordOutputButton" xml:space="preserve">
+    <value>Non registrare l'uscita</value>
+  </data>
+  <data name="InputNotRecordedButton" xml:space="preserve">
+    <value>⊘ Ingresso non registrato</value>
+  </data>
+  <data name="OutputNotRecordedButton" xml:space="preserve">
+    <value>⊘ Uscita non registrata</value>
+  </data>
+  <data name="InputNotRecordedMeter" xml:space="preserve">
+    <value>Non registrato</value>
+  </data>
+  <data name="OutputNotRecordedMeter" xml:space="preserve">
+    <value>Non registrata</value>
+  </data>
+  <data name="InputMuteTip" xml:space="preserve">
+    <value>Lascia fuori l'ingresso dalla registrazione, come silenzio, finché non fai di nuovo clic. Il microfono resta acceso, in Windows e nella chiamata.</value>
+  </data>
+  <data name="OutputMuteTip" xml:space="preserve">
+    <value>Lascia fuori l'uscita dalla registrazione, come silenzio, finché non fai di nuovo clic. La senti comunque, e la chiamata va avanti come sempre.</value>
+  </data>
 </root>
